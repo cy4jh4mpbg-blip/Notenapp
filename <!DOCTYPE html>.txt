@@ -1,0 +1,681 @@
+
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Notenrechner</title>
+    <style>
+        :root {
+            --bg-color: #f8fafc;
+            --container-bg: #ffffff;
+            --text-main: #1e293b;
+            --text-heading: #0f172a;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --input-border: #cbd5e1;
+            --btn-bg: #0f172a;
+            --btn-hover: #1e293b;
+            --box-bg: #f1f5f9;
+            --modal-bg: #ffffff;
+            --overlay-bg: rgba(0, 0, 0, 0.4);
+        }
+
+        [data-theme="dark"] {
+            --bg-color: #0f172a;
+            --container-bg: #1e293b;
+            --text-main: #cbd5e1;
+            --text-heading: #f8fafc;
+            --text-muted: #94a3b8;
+            --border-color: #334155;
+            --input-border: #475569;
+            --btn-bg: #f8fafc;
+            --btn-hover: #e2e8f0;
+            --box-bg: #0f172a;
+            --modal-bg: #2d3748;
+            --overlay-bg: rgba(0, 0, 0, 0.6);
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color); color: var(--text-main); margin: 0; padding: 16px; padding-bottom: 90px;
+            transition: background-color 0.2s, color 0.2s;
+        }
+        .container {
+            max-width: 700px; margin: 0 auto; background: var(--container-bg); padding: 24px; border-radius: 8px; border: 1px solid var(--border-color); min-height: 75vh;
+        }
+        h1, h2, h3, h4 { color: var(--text-heading); margin-top: 0; margin-bottom: 12px; }
+        h1 { font-size: 24px; } h2 { font-size: 18px; } h3 { font-size: 16px; border-bottom: 1px solid var(--border-color); padding-bottom: 6px; } h4 { font-size: 14px; color: var(--text-muted); }
+        
+        .section { background: var(--bg-color); padding: 16px; border-radius: 6px; margin-bottom: 20px; border: 1px solid var(--border-color); }
+        .grid-inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; align-items: flex-end; }
+        label { display: block; font-size: 11px; font-weight: bold; text-transform: uppercase; margin-bottom: 6px; color: var(--text-muted); }
+        input, select, button { width: 100%; padding: 8px 12px; font-size: 14px; border: 1px solid var(--input-border); border-radius: 6px; box-sizing: border-box; background: var(--container-bg); color: var(--text-main); }
+        input:focus, select:focus { outline: none; border-color: var(--text-muted); }
+        
+        button { background-color: var(--btn-bg); color: var(--container-bg); border: none; cursor: pointer; font-weight: bold; }
+        button:hover { background-color: var(--btn-hover); }
+        
+        .btn-secondary { background-color: transparent; border: 1px solid var(--input-border); color: var(--text-main); margin-bottom: 16px; width: auto; }
+        .btn-secondary:hover { background-color: var(--box-bg); }
+
+        .header-flex { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 10px; }
+        .sort-bar { display: flex; gap: 4px; }
+        .sort-btn { background-color: var(--container-bg); color: var(--text-main); border: 1px solid var(--input-border); padding: 4px 12px; font-size: 13px; width: auto; }
+        .sort-btn.active, .sort-btn:hover { background-color: var(--btn-bg); color: var(--container-bg); border-color: var(--btn-bg); }
+
+        .total-box { font-size: 18px; color: var(--text-heading); background: var(--box-bg); padding: 16px; border-radius: 6px; text-align: center; margin-bottom: 24px; border: 1px solid var(--border-color); }
+        .total-box span { font-weight: bold; font-size: 22px; display: block; margin-top: 4px; }
+
+        /* Navigation Tabs unten */
+        .tab-bar { position: fixed; bottom: 0; left: 0; right: 0; background: var(--container-bg); border-top: 1px solid var(--border-color); display: flex; justify-content: space-around; padding: 10px 0; z-index: 1000; }
+        .tab-item { background: transparent !important; color: var(--text-muted); border: none; font-size: 12px; font-weight: bold; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; width: 45%; padding: 6px; box-shadow: none !important; }
+        .tab-item:hover, .tab-item:focus, .tab-item:active { background: transparent !important; color: var(--text-muted); outline: none; }
+        .tab-item.active { color: var(--text-heading) !important; }
+        .tab-icon { font-size: 18px; }
+
+        /* Views */
+        .app-view { display: none; }
+        .app-view.active { display: block; }
+
+        /* Fach-Karten in der Übersicht */
+        .subject-card { background: var(--container-bg); margin-bottom: 8px; border-radius: 6px; border: 1px solid var(--border-color); padding: 14px 16px; cursor: pointer; transition: background 0.1s; }
+        .subject-card:hover { background: var(--bg-color); }
+        .subject-header { display: flex; justify-content: space-between; font-size: 15px; font-weight: bold; color: var(--text-heading); }
+        
+        .mini-notes-list { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+        .mini-note-plain { font-size: 14px; color: var(--text-main); }
+        .mini-note-box { font-size: 13px; font-weight: bold; padding: 2px 6px; border-radius: 4px; background: var(--box-bg); color: var(--text-heading); border: 1px solid var(--input-border); }
+
+        /* Giant + Buttons */
+        .add-btn-giant { text-align: center; padding: 20px; font-size: 16px; font-weight: bold; color: var(--text-muted); background: var(--container-bg); border: 2px dashed var(--input-border); cursor: pointer; border-radius: 6px; margin-top: 16px; margin-bottom: 16px; transition: all 0.2s; }
+        .add-btn-giant:hover { background: var(--box-bg); border-color: var(--text-muted); color: var(--text-heading); }
+
+        .legend-box { font-size: 13px; color: var(--text-muted); background: var(--bg-color); border: 1px solid var(--border-color); padding: 8px 12px; border-radius: 6px; margin-bottom: 16px; }
+
+        .select-list-item { display: flex; justify-content: space-between; padding: 12px; background: var(--container-bg); margin-bottom: 6px; border-radius: 6px; border: 1px solid var(--border-color); cursor: pointer; font-size: 15px;}
+        .select-list-item:hover { background: var(--bg-color); }
+
+        .note-btn-group { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-top: 8px; }
+        .note-select-btn { background: var(--box-bg); color: var(--text-heading); border: 1px solid var(--input-border); font-size: 16px; padding: 12px; }
+        .note-select-btn:hover { background: var(--input-border); }
+        
+        .lnw-block { margin-top: 12px; padding: 12px; background: var(--container-bg); border: 1px solid var(--border-color); border-radius: 6px; }
+        .cat-box { margin-bottom: 8px; font-size: 13px; }
+        .note-tag { display: inline-flex; align-items: center; background: var(--box-bg); padding: 2px 8px; border-radius: 4px; margin: 2px; border: 1px solid var(--border-color); }
+        .remove { color: var(--text-muted); cursor: pointer; margin-left: 6px; font-weight: bold; font-size: 14px; }
+        .remove:hover { color: #ef4444; }
+        
+        /* NATIVES MODAL DIALOG Fenster */
+        .modal-overlay {
+            display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background-color: var(--overlay-bg); z-index: 2000; align-items: flex-end; justify-content: center;
+        }
+        .modal-window {
+            background-color: var(--modal-bg); width: 100%; max-width: 500px;
+            border-top-left-radius: 24px; border-top-right-radius: 24px;
+            padding: 32px 24px 40px 24px; box-shadow: 0 -4px 16px rgba(0,0,0,0.2);
+            transform: translateY(100%); transition: transform 0.25s ease-out; box-sizing: border-box;
+        }
+        .modal-overlay.active { display: flex; }
+        .modal-overlay.active .modal-window { transform: translateY(0); }
+
+        .modal-title { font-size: 22px; font-weight: bold; color: var(--text-heading); margin-bottom: 20px; text-align: center; }
+        .modal-icon { font-size: 36px; margin-bottom: 24px; color: var(--text-muted); display: block; text-align: center; }
+        .modal-text { font-size: 14px; color: var(--text-main); margin-bottom: 32px; line-height: 1.6; text-align: left; padding: 0 4px; box-sizing: border-box; }
+        
+        .modal-actions { display: flex; gap: 16px; align-items: center; }
+        .modal-btn-cancel { background: transparent; border: none; color: var(--text-main); font-size: 16px; font-weight: bold; cursor: pointer; padding: 12px; width: 100%; text-align: center; }
+        .modal-btn-delete { background-color: #dc2626; color: white; border: none; border-radius: 12px; font-size: 16px; font-weight: bold; cursor: pointer; padding: 14px; width: 50%; display: flex; align-items: center; justify-content: center; gap: 8px; }
+        .modal-btn-delete:hover { background-color: #b91c1c; }
+        
+        /* Schalter-Design für Dark Mode */
+        .switch-container { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; }
+        .switch { position: relative; display: inline-block; width: 50px; height: 26px; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #cbd5e1; transition: .3s; border-radius: 34px; }
+        .slider:before { position: absolute; content: ""; height: 18px; width: 18px; left: 4px; bottom: 4px; background-color: white; transition: .3s; border-radius: 50%; }
+        input:checked + .slider { background-color: #10b981; }
+        input:checked + .slider:before { transform: translateX(24px); }
+
+        /* Print/PDF Styles */
+        @media print {
+            body { background: white !important; color: black !important; padding: 0; }
+            .container { border: none !important; box-shadow: none !important; max-width: 100% !important; padding: 0 !important; }
+            .tab-bar, .sort-bar, .add-btn-giant, .btn-secondary, .modal-overlay, #view-settings, #view-add-main, #view-add-preset, #view-add-ratio, #view-add-note-page { display: none !important; }
+            #view-overview { display: block !important; }
+            .subject-card { border: 1px solid #cbd5e1 !important; page-break-inside: avoid; }
+            .mini-note-box { background: #f1f5f9 !important; border: 1px solid #cbd5e1 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="native-modal" class="modal-overlay" onclick="closeModal()">
+    <div class="modal-window" id="modal-window-box" onclick="event.stopPropagation()">
+        <div class="modal-title" id="modal-title">Einträge löschen?</div>
+        <div class="modal-icon" id="modal-icon">⏳</div>
+        <div class="modal-text" id="modal-text">Möchtest du diese Aktion wirklich ausführen?</div>
+        <div class="modal-actions" id="modal-actions-container">
+            <button class="modal-btn-cancel" id="modal-cancel-btn" onclick="closeModal()">Abbrechen</button>
+            <button class="modal-btn-delete" id="modal-delete-btn" onclick="executeModalAction()">
+                <span>🗑️</span> <span id="modal-delete-label">Löschen</span>
+            </button>
+        </div>
+    </div>
+</div>
+
+<div class="container">
+    
+    <div id="view-overview" class="app-view active">
+        <h1>Notenrechner</h1>
+        <div class="total-box">
+            Gesamtschnitt aller Fächer: <span id="global-average">-</span>
+        </div>
+
+        <div class="header-flex">
+            <h2 style="margin: 0;">Fächerübersicht</h2>
+            <div class="sort-bar">
+                <button id="sort-asc" class="sort-btn active" onclick="setSortMode('asc')" title="Gut nach Schlecht">↓</button>
+                <button id="sort-desc" class="sort-btn" onclick="setSortMode('desc')" title="Schlecht nach Gut">↑</button>
+                <button id="sort-alpha" class="sort-btn" onclick="setSortMode('alpha')">A-Z</button>
+            </div>
+        </div>
+        
+        <div class="legend-box">
+            <span class="mini-note-box">Note</span> = Großer LNW &nbsp;|&nbsp; 
+            <span class="mini-note-plain">Note</span> = Kleiner LNW
+        </div>
+
+        <div id="overview-subjects-list"></div>
+        
+        <div class="add-btn-giant" onclick="switchView('add-main')">
+            + Fach hinzufügen
+        </div>
+    </div>
+
+    <div id="view-add-main" class="app-view">
+        <button class="btn-secondary" onclick="switchView('overview')">← Zurück zur Übersicht</button>
+        <h2>Neues Fach hinzufügen</h2>
+        
+        <div class="section">
+            <h4>Eigener Fachname</h4>
+            <div class="grid-inputs" style="grid-template-columns: 1fr;">
+                <input type="text" id="sub-name" placeholder="z.B. Astronomie">
+                <select id="sub-ratio">
+                    <option value="2:1">2:1</option>
+                    <option value="1:1">1:1</option>
+                </select>
+                <button style="padding: 12px;" onclick="addSubject()">Fach anlegen</button>
+            </div>
+        </div>
+
+        <div class="section" style="cursor: pointer; background: var(--container-bg); text-align: center; border-style: dashed;" onclick="switchView('add-preset')">
+            <strong style="color: var(--text-heading); font-size: 15px;">Häufige Fächer auswählen...</strong>
+            <p style="color: var(--text-muted); font-size: 12px; margin-top: 4px; margin-bottom: 0;">Deutsch, Mathe, Englisch, Physik, etc.</p>
+        </div>
+    </div>
+
+    <div id="view-add-preset" class="app-view">
+        <button class="btn-secondary" onclick="switchView('add-main')">← Zurück</button>
+        <h2>Fächer-Auswahlliste</h2>
+        <div id="preset-list-container"></div>
+    </div>
+
+    <div id="view-add-ratio" class="app-view">
+        <button class="btn-secondary" onclick="switchView('add-preset')">← Zurück zur Liste</button>
+        <h2 id="ratio-view-title">Gewichtung</h2>
+        <div class="section" style="background: var(--container-bg);">
+            <button style="margin-bottom:10px; padding:16px; background:var(--box-bg); color:var(--text-heading); border:1px solid var(--input-border);" onclick="confirmPresetAdd('2:1')">Gewichtung 2 : 1</button>
+            <button style="padding:16px; background:var(--box-bg); color:var(--text-heading); border:1px solid var(--input-border);" onclick="confirmPresetAdd('1:1')">Gewichtung 1 : 1</button>
+        </div>
+    </div>
+
+    <div id="view-single-subject" class="app-view">
+        <button class="btn-secondary" onclick="closeSingleView()">← Zurück zur Übersicht</button>
+        <div id="single-subject-content"></div>
+    </div>
+
+    <div id="view-add-note-page" class="app-view">
+        <button class="btn-secondary" onclick="switchView('single-subject')">← Abbrechen</button>
+        <h2 id="note-page-title">Note eintragen</h2>
+        
+        <div class="section">
+            <div class="grid-inputs" style="margin-bottom: 16px; grid-template-columns: 1fr;">
+                <div>
+                    <label>Kategorie</label>
+                    <select id="page-note-cat"></select>
+                </div>
+                <div>
+                    <label>Gewichtung</label>
+                    <select id="page-note-weight">
+                        <option value="0.5">0.5</option>
+                        <option value="1" selected>1.0</option>
+                        <option value="1.5">1.5</option>
+                        <option value="2">2.0</option>
+                    </select>
+                </div>
+            </div>
+
+            <label style="margin-top:20px; display:block;">Note auswählen (speichert direkt)</label>
+            <div class="note-btn-group" style="margin-bottom: 8px;">
+                <button class="note-select-btn" onclick="saveNoteFromPage(1)">1</button>
+                <button class="note-select-btn" onclick="saveNoteFromPage(2)">2</button>
+                <button class="note-select-btn" onclick="saveNoteFromPage(3)">3</button>
+                <button class="note-select-btn" onclick="saveNoteFromPage(4)">4</button>
+                <button class="note-select-btn" onclick="saveNoteFromPage(5)">5</button>
+                <button class="note-select-btn" onclick="saveNoteFromPage(6)">6</button>
+            </div>
+        </div>
+
+        <div style="text-align: left; margin-bottom: 16px; margin-top: 24px;">
+            <span style="font-size:12px; color:var(--text-muted); text-decoration:underline; cursor:pointer;" onclick="document.getElementById('page-custom-cat-form').style.display='block'">+ Eigene Kategorie erstellen</span>
+        </div>
+
+        <div id="page-custom-cat-form" style="display:none; background: var(--container-bg); padding: 12px; border: 1px dashed var(--input-border); border-radius: 6px; margin-bottom: 16px;">
+            <label>Eigener Name</label>
+            <input type="text" id="page-new-cat-name" placeholder="z.B. Vokabeltest" style="margin-bottom:8px;">
+            <label>Bereich</label>
+            <select id="page-new-cat-type" style="margin-bottom:8px;">
+                <option value="sa">Großer LNW</option>
+                <option value="ln-schrif">Kleiner LNW (Schriftlich)</option>
+                <option value="ln-muend">Kleiner LNW (Mündlich)</option>
+            </select>
+            <button style="background:var(--text-muted); color:var(--container-bg);" onclick="addCustomCategoryFromPage()">Hinzufügen</button>
+        </div>
+    </div>
+
+    <div id="view-settings" class="app-view">
+        <h1>Optionen</h1>
+        
+        <div class="section">
+            <h3>Anzeige & Design</h3>
+            <div class="switch-container">
+                <span>Dark Mode einschalten</span>
+                <label class="switch">
+                    <input type="checkbox" id="dark-mode-toggle" onchange="toggleDarkMode(this.checked)">
+                    <span class="slider"></span>
+                </label>
+            </div>
+        </div>
+
+        <div class="section">
+            <h3>Exportieren</h3>
+            <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 12px;">Erzeuge eine druckfertige PDF-Datei deiner aktuellen Fächerübersicht.</p>
+            <button style="padding: 12px;" onclick="printToPDF()">Als PDF speichern / Drucken</button>
+        </div>
+
+        <div class="section">
+            <h3>Daten verwalten</h3>
+            <div style="display: grid; gap: 10px; margin-top: 8px;">
+                <button style="background-color: var(--box-bg); color: var(--text-heading); border: 1px solid var(--input-border);" onclick="prepareResetOnlyNotes(event)">Noten zurücksetzen</button>
+            </div>
+        </div>
+        
+        <div class="section" style="border-color: #fca5a5; background: #fff5f5; text-align: center; padding: 24px;">
+            <h3 style="color: #dc2626; border: none; margin-bottom: 8px;">Gefahrenbereich</h3>
+            <p style="font-size: 13px; color: #7f1d1d; margin-bottom: 16px;">Das Löschen setzt die gesamte App unwiderruflich in den Werkszustand zurück.</p>
+            <button style="background-color: #dc2626; color: #ffffff; width: auto; padding: 12px 24px;" onclick="prepareAppReset(event)">App zurücksetzen</button>
+        </div>
+    </div>
+
+</div>
+
+<div class="tab-bar">
+    <button id="tab-btn-home" class="tab-item active" onclick="handleTabSwitch('overview')">
+        <span class="tab-icon">📊</span>
+        <span>Noten</span>
+    </button>
+    <button id="tab-btn-settings" class="tab-item" onclick="handleTabSwitch('settings')">
+        <span class="tab-icon">⚙️</span>
+        <span>Optionen</span>
+    </button>
+</div>
+
+<script>
+    let subjects = [];
+    let currentActiveSubjectId = null; 
+    let currentSortMode = 'asc'; 
+    let modalAction = null; 
+    let selectedPresetName = ""; 
+
+    const availablePresets = [
+        "Deutsch", "Mathe", "Englisch", "Französisch", "Latein", "Spanisch",
+        "Physik", "Chemie", "Biologie", "Informatik", "Geschichte", "Geographie",
+        "Wirtschaft & Recht", "Religion katholisch", "Religion evangelisch",
+        "Ethik", "Kunst", "Musik", "Sozialpraktische Grundbildung",
+        "Politik und Gesellschaft"
+    ];
+
+    function toggleDarkMode(isDark) {
+        if(isDark) {
+            document.documentElement.setAttribute('data-theme', 'dark');
+        } else {
+            document.documentElement.removeAttribute('data-theme');
+        }
+    }
+
+    function printToPDF() {
+        const previousActiveView = document.querySelector('.app-view.active').id.replace('view-', '');
+        switchView('overview');
+        renderOverview();
+        window.print();
+        switchView(previousActiveView);
+    }
+
+    /* MODAL WINDOW SYSTEM TRIGGERS */
+    function openModal(title, text, actionFn) {
+        document.getElementById('modal-title').innerText = title;
+        document.getElementById('modal-text').innerHTML = text;
+        modalAction = actionFn;
+        
+        const overlay = document.getElementById('native-modal');
+        document.getElementById('modal-cancel-btn').innerText = "Abbrechen";
+        document.getElementById('modal-icon').innerText = "⏳";
+        
+        overlay.classList.add('active');
+    }
+
+    function closeModal() {
+        document.getElementById('native-modal').classList.remove('active');
+        modalAction = null;
+    }
+
+    function executeModalAction() {
+        if (modalAction) modalAction();
+        closeModal();
+    }
+
+    function switchView(viewName) {
+        document.querySelectorAll('.app-view').forEach(el => el.classList.remove('active'));
+        if(viewName === 'add-preset') renderPresetList();
+        document.getElementById('view-' + viewName).classList.add('active');
+    }
+
+    function handleTabSwitch(targetView) {
+        closeModal();
+        currentActiveSubjectId = null;
+        
+        document.querySelectorAll('.tab-item').forEach(el => el.classList.remove('active'));
+        
+        if (targetView === 'settings') {
+            document.getElementById('tab-btn-settings').classList.add('active');
+            switchView('settings');
+        } else {
+            document.getElementById('tab-btn-home').classList.add('active');
+            switchView('overview');
+            renderOverview();
+        }
+    }
+
+    function setSortMode(mode) {
+        currentSortMode = mode;
+        document.querySelectorAll('.sort-btn').forEach(btn => btn.classList.remove('active'));
+        document.getElementById(`sort-${mode}`).classList.add('active');
+        renderOverview();
+    }
+
+    function openSingleView(id) { 
+        currentActiveSubjectId = id; 
+        closeModal(); 
+        switchView('single-subject');
+        renderSingleSubject(); 
+    }
+
+    function closeSingleView() { 
+        currentActiveSubjectId = null; 
+        closeModal(); 
+        switchView('overview');
+        renderOverview(); 
+    }
+
+    function renderPresetList() {
+        const container = document.getElementById('preset-list-container'); 
+        container.innerHTML = '';
+        const filtered = availablePresets.filter(p => !subjects.some(s => s.name.toLowerCase() === p.toLowerCase()));
+
+        if(filtered.length === 0) {
+            container.innerHTML = '<p style="color:var(--text-muted); font-size: 14px; text-align:center;">Alle Fächer wurden hinzugefügt.</p>';
+            return;
+        }
+
+        filtered.forEach(preset => {
+            const div = document.createElement('div'); div.className = 'select-list-item';
+            div.innerHTML = `<span>${preset}</span><span style="color:var(--input-border); font-weight:bold;">+</span>`;
+            div.onclick = () => {
+                selectedPresetName = preset;
+                document.getElementById('ratio-view-title').innerText = `${preset}: Gewichtung`;
+                switchView('add-ratio');
+            };
+            container.appendChild(div);
+        });
+    }
+
+    function confirmPresetAdd(ratio) {
+        if (!selectedPresetName) return;
+        subjects.push(createSubjectObject(selectedPresetName, ratio));
+        switchView('overview');
+        renderOverview();
+    }
+
+    function createSubjectObject(name, ratio) {
+        return {
+            id: Date.now() + Math.random(), name, ratio, notes: [],
+            categories: [
+                { id: 'sa-schrif', name: 'Schriftliche Schulaufgabe', type: 'sa' },
+                { id: 'sa-muend', name: 'Mündliche Schulaufgabe', type: 'sa' },
+                { id: 'ln-kasl', name: 'KAsl', type: 'ln-schrif' },
+                { id: 'ln-ex', name: 'Ex', type: 'ln-schrif' },
+                { id: 'ln-kurz', name: 'Kurzarbeit', type: 'ln-schrif' },
+                { id: 'ln-muend-note', name: 'Mündlich', type: 'ln-muend' },
+                { id: 'ln-abfrage', name: 'Abfrage', type: 'ln-muend' },
+                { id: 'ln-referat', name: 'Referat', type: 'ln-muend' }
+            ]
+        };
+    }
+
+    function addSubject() {
+        const nameInput = document.getElementById('sub-name');
+        if (nameInput.value.trim() === '') return;
+        subjects.push(createSubjectObject(nameInput.value.trim(), document.getElementById('sub-ratio').value));
+        nameInput.value = '';
+        switchView('overview');
+        renderOverview();
+    }
+
+    function prepareResetOnlyNotes(e) {
+        e.stopPropagation();
+        openModal(
+            "Alle Noten zurücksetzen?",
+            "Alle Noten werden gelöscht. Fortfahren?",
+            () => { subjects.forEach(s => s.notes = []); renderOverview(); }
+        );
+    }
+
+    function prepareAppReset(e) { 
+        e.stopPropagation(); 
+        openModal(
+            "Alle Daten zurücksetzen?",
+            "ALLE Noten, Fächer und Einstellungen werden gelöscht. Fortfahren?",
+            () => { subjects = []; currentActiveSubjectId = null; handleTabSwitch('overview'); }
+        );
+    }
+    
+    function prepareSubjectDelete(id, e) { 
+        e.stopPropagation(); 
+        openModal(
+            "Fach löschen?",
+            "Dieses Fach und alle enthaltenen Noten werden unwiderruflich gelöscht.",
+            () => { subjects = subjects.filter(s => s.id !== id); closeSingleView(); }
+        );
+    }
+    
+    function prepareNoteRemoval(sId, idx, e) { 
+        e.stopPropagation(); 
+        openModal(
+            "Note entfernen?",
+            "Möchtest du diese Note aus der Wertung löschen?",
+            () => { const s = subjects.find(s => s.id === sId); if (s) { s.notes.splice(idx, 1); renderSingleSubject(); renderOverview(); } }
+        );
+    }
+
+    function generateCategoryOptions(subject) {
+        let optgroupSA = `<optgroup label="Großer LNW">`;
+        subject.categories.filter(c => c.type === 'sa').forEach(c => optgroupSA += `<option value="${c.id}">${c.name}</option>`);
+        optgroupSA += `</optgroup>`;
+
+        let optgroupLNS = `<optgroup label="Kleiner LNW (Schriftlich)">`;
+        subject.categories.filter(c => c.type === 'ln-schrif').forEach(c => optgroupLNS += `<option value="${c.id}">${c.name}</option>`);
+        optgroupLNS += `</optgroup>`;
+
+        let optgroupLNM = `<optgroup label="Kleiner LNW (Mündlich)">`;
+        subject.categories.filter(c => c.type === 'ln-muend').forEach(c => optgroupLNM += `<option value="${c.id}">${c.name}</option>`);
+        optgroupLNM += `</optgroup>`;
+
+        return optgroupSA + optgroupLNS + optgroupLNM;
+    }
+
+    function openAddNotePage() {
+        const s = subjects.find(sub => sub.id === currentActiveSubjectId);
+        if (!s) return;
+        
+        document.getElementById('note-page-title').innerText = `${s.name}: Note eintragen`;
+        document.getElementById('page-custom-cat-form').style.display = 'none';
+        
+        document.getElementById('page-note-cat').innerHTML = generateCategoryOptions(s);
+        switchView('add-note-page');
+    }
+
+    function saveNoteFromPage(value) {
+        const s = subjects.find(sub => sub.id === currentActiveSubjectId);
+        const catId = document.getElementById('page-note-cat').value;
+        const weight = parseFloat(document.getElementById('page-note-weight').value);
+        const type = s.categories.find(c => c.id === catId).type;
+        
+        s.notes.push({ value: parseFloat(value), catId, type, weight });
+        
+        switchView('single-subject');
+        renderSingleSubject();
+        renderOverview();
+    }
+
+    function addCustomCategoryFromPage() {
+        const nameInput = document.getElementById('page-new-cat-name');
+        const typeSelect = document.getElementById('page-new-cat-type');
+        const name = nameInput.value.trim();
+        if (name === '') return;
+        
+        const s = subjects.find(sub => sub.id === currentActiveSubjectId);
+        const newId = 'custom-' + Date.now();
+        
+        s.categories.push({ id: newId, name: name, type: typeSelect.value });
+        
+        nameInput.value = '';
+        document.getElementById('page-custom-cat-form').style.display = 'none';
+        
+        const dropdown = document.getElementById('page-note-cat');
+        dropdown.innerHTML = generateCategoryOptions(s);
+        dropdown.value = newId; 
+    }
+
+    function calculateAvg(subject) {
+        let saSum = 0, saW = 0, lnSum = 0, lnW = 0;
+        subject.notes.forEach(n => {
+            if (n.type === 'sa') { saSum += n.value * n.weight; saW += n.weight; } 
+            else { lnSum += n.value * n.weight; lnW += n.weight; }
+        });
+        if (!saW && !lnW) return null;
+        const saAvg = saW ? (saSum / saW) : 0;
+        const lnAvg = lnW ? (lnSum / lnW) : 0;
+        if (!saW) return lnAvg; if (!lnW) return saAvg;
+        return subject.ratio === '2:1' ? (2 * saAvg + lnAvg) / 3 : (saAvg + lnAvg) / 2;
+    }
+
+    function renderOverview() {
+        let globalSum = 0, globalCount = 0;
+        subjects.forEach(s => { const avg = calculateAvg(s); if (avg !== null) { globalSum += avg; globalCount++; } });
+        const finalAvg = globalCount > 0 ? (globalSum / globalCount) : null;
+        document.getElementById('global-average').innerText = finalAvg !== null ? finalAvg.toFixed(2) : '-';
+
+        const listContainer = document.getElementById('overview-subjects-list'); listContainer.innerHTML = '';
+
+        let sorted = [...subjects];
+        if (currentSortMode === 'alpha') sorted.sort((a, b) => a.name.localeCompare(b.name));
+        else {
+            sorted.sort((a, b) => {
+                const avgA = calculateAvg(a), avgB = calculateAvg(b);
+                if (avgA === null) return 1; if (avgB === null) return -1;
+                return currentSortMode === 'asc' ? avgA - avgB : avgB - avgA;
+            });
+        }
+
+        sorted.forEach(s => {
+            const avg = calculateAvg(s);
+            let notesHtml = '<div class="mini-notes-list">';
+            if (s.notes.length) {
+                const bigNotes = s.notes.filter(n => n.type === 'sa');
+                bigNotes.forEach(n => notesHtml += `<span class="mini-note-box">${n.value}</span>`);
+                
+                const smallNotes = s.notes.filter(n => n.type !== 'sa');
+                smallNotes.forEach(n => notesHtml += `<span class="mini-note-plain">${n.value}</span>`);
+            } else {
+                notesHtml += '<span style="font-size:12px; color:var(--input-border);">Keine Noten</span>';
+            }
+            notesHtml += '</div>';
+
+            listContainer.innerHTML += `
+                <div class="subject-card" onclick="openSingleView(${s.id})">
+                    <div class="subject-header"><span>${s.name} <small style="color:var(--text-muted); font-weight:normal;">(${s.ratio})</small></span><span>${avg !== null ? avg.toFixed(2) : '-'}</span></div>
+                    ${notesHtml}
+                </div>`;
+        });
+    }
+
+    function renderSingleSubject() {
+        const s = subjects.find(sub => sub.id === currentActiveSubjectId); 
+        if (!s) return;
+        const avg = calculateAvg(s);
+        
+        const renderNotesBlock = (title, typeFilter) => {
+            let html = `<div class="lnw-block"><h4>${title}</h4>`;
+            const notes = s.notes.filter(n => n.type === typeFilter);
+            if(!notes.length) html += `<div class="cat-box" style="color:var(--input-border);">Keine Einträge</div>`;
+            
+            const catsInType = s.categories.filter(c => c.type === typeFilter);
+            catsInType.forEach(cat => {
+                const catNotes = notes.filter(n => n.catId === cat.id);
+                if(catNotes.length > 0) {
+                    html += `<div class="cat-box"><strong>${cat.name}:</strong> `;
+                    catNotes.forEach(n => {
+                        const idx = s.notes.indexOf(n);
+                        const wStr = n.weight !== 1 ? ` <small style="color:var(--text-muted);">(x${n.weight})</small>` : '';
+                        html += `<span class="note-tag"><b>${n.value}</b>${wStr}<span class="remove" onclick="prepareNoteRemoval(${s.id}, ${idx}, event)">×</span></span>`;
+                    });
+                    html += `</div>`;
+                }
+            });
+            return html + `</div>`;
+        };
+
+        document.getElementById('single-subject-content').innerHTML = `
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                <h1 style="margin:0;">${s.name}</h1>
+                <span style="font-size:20px; font-weight:bold;">Schnitt: ${avg !== null ? avg.toFixed(2) : '-'}</span>
+            </div>
+
+            <div class="add-btn-giant" onclick="openAddNotePage()">+ Note eintragen</div>
+
+            ${renderNotesBlock("Große Leistungsnachweise (SA)", 'sa')}
+            ${renderNotesBlock("Kleine Leistungsnachweise (Schriftlich)", 'ln-schrif')}
+            ${renderNotesBlock("Kleine Leistungsnachweise (Mündlich)", 'ln-muend')}
+            
+            <div style="text-align:center; margin-top: 32px;">
+                <button style="background:transparent; border:1px solid #ef4444; color:#ef4444; width:auto; padding: 8px 16px;" onclick="prepareSubjectDelete(${s.id}, event)">Dieses Fach löschen</button>
+            </div>
+        `;
+    }
+
+    renderOverview();
+</script>
+</body>
+</html>
